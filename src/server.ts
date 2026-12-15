@@ -1,34 +1,22 @@
+import dotenv from 'dotenv';
+dotenv.config();
 
-import express from "express";
-import swaggerUi from "swagger-ui-express";
+import { app } from './app';
+import { encerramentoPedidoService } from './repositories/container';
 
-import swaggerDocs from "./config/swagger.js";
-
-import testeServidorRoutes from "./routes/teste_servidorRoutes.js";
-import rifasRoutes from "./routes/rifasRoutes.js";
-
-const app = express();
-
-// Middlewares
-app.use(express.json());
-
-// Documentação Swagger
-app.use(
-  "/api-docs",
-  swaggerUi.serve,
-  swaggerUi.setup(swaggerDocs)
-);
-
-// Rotas do sistema
-app.use(testeServidorRoutes);
-app.use(rifasRoutes);
-
-// Inicialização do servidor
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.listen(PORT, () => {
-  console.log(`Servidor rodando na porta ${PORT}`);
-  console.log(`Swagger: http://localhost:${PORT}/api-docs`);
+  console.log(`Jogos Beneficentes API rodando em http://localhost:${PORT}/api/v1`);
+  console.log(`Healthcheck: http://localhost:${PORT}/api/v1/health`);
 });
 
-export default app;
+// Libera reservas cujo PIX venceu (ex.: 15 min). Além deste job, a expiração também é aplicada
+// sob demanda (ao listar, reservar e consultar), então o sistema continua correto se ele atrasar.
+const INTERVALO_EXPIRACAO_MS = 60_000;
+setInterval(() => {
+  encerramentoPedidoService
+    .expirarPendentes()
+    .then((n) => n > 0 && console.log(`${n} pedido(s) expirado(s) e liberado(s).`))
+    .catch((erro) => console.error('Falha ao expirar pedidos pendentes:', erro));
+}, INTERVALO_EXPIRACAO_MS).unref();

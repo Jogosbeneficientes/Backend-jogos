@@ -1,134 +1,84 @@
-# Backend – Plataforma de Jogos Beneficentes | Casa São Domingos Sávio
+# API Jogos Beneficentes
 
-## Sobre o Projeto
+Back-end em **Node.js + TypeScript + Express + Prisma (PostgreSQL)** para rifas, bingos e vaquinhas com pagamento via PIX.
+Segue a mesma arquitetura em camadas do projeto de referência (`tecinfo-backend-crud`):
 
-Este repositório contém o **Back-end de uma plataforma digital desenvolvida para a Casa São Domingos Sávio**, localizada em Campina Grande – PB.
-
-A aplicação tem como principal finalidade desenvolver e disponibilizar jogos e campanhas beneficentes on-line, proporcionando novas formas de arrecadação de recursos para a instituição.
-
-Por meio da plataforma, serão disponibilizadas diferentes modalidades de ações beneficentes, como:
-
-- **Rifas on-line:** campanhas com números e sorteios para arrecadação de recursos.
-- **Bingos beneficentes:** jogos destinados à participação do público e à captação de doações.
-- **Leilões beneficentes:** disponibilização de itens para lances, com valores destinados à instituição.
-- **Vaquinhas on-line:** campanhas de arrecadação colaborativa, permitindo que pessoas contribuam financeiramente com a causa.
-
-O sistema busca unir tecnologia, entretenimento e solidariedade, facilitando a participação da comunidade nas iniciativas beneficentes da Casa São Domingos Sávio.
-
-## Objetivo do Projeto
-
-Desenvolver uma API responsável por gerenciar as funcionalidades da plataforma, permitindo o cadastro, processamento e armazenamento das informações relacionadas aos jogos, campanhas, participantes e arrecadações.
-
-O projeto busca oferecer uma solução tecnológica que contribua para:
-
-- Facilitar a organização de campanhas beneficentes.
-- Ampliar as possibilidades de arrecadação da instituição.
-- Promover a participação da comunidade em ações solidárias.
-- Centralizar o gerenciamento das informações.
-- Proporcionar uma estrutura segura e organizada para o funcionamento da aplicação.
-
-## Tecnologias Utilizadas
-
-- **Node.js:** ambiente de execução JavaScript.
-- **JavaScript:** linguagem utilizada no desenvolvimento.
-- **Express.js:** framework para criação de APIs REST.
-- **Prisma ORM:** ferramenta para comunicação e gerenciamento do banco de dados.
-- **PostgreSQL:** sistema de gerenciamento de banco de dados, caso adotado no projeto.
-
-## Estrutura do Projeto
-
-```text
-Backend-jogos/
-│
-├── prisma/
-│   └── schema.prisma
-│
-├── src/
-│   ├── controllers/
-│   ├── docs/
-│   ├── routes/
-│   └── services/
-│
-├── node_modules/
-│
-├── package.json
-├── package-lock.json
-└── README.md
+```
+src/
+  config/        database (Prisma singleton + TransactionRunner), env e limites comerciais
+  models/        entidades de domínio (dinheiro em centavos)
+  dtos/          contratos de entrada e saída
+  repositories/  acesso a dados (Prisma) + container.ts (injeção de dependência manual)
+  strategies/    uma estratégia por tipo de campanha (rifa, bingo, vaquinha)
+  gateways/      contrato do provedor PIX + implementação mock
+  services/      regras de negócio
+  controllers/   camada HTTP
+  routes/        public.routes.ts e admin.routes.ts
+  middlewares/   auth (JWT) e erros
+  utils/         AppError, validador, paginação, regras do bingo, etc.
+  tests/         testes (node:test via tsx)
 ```
 
-## Como executar o projeto
-
-### 1. Pré-requisitos
-
-- Node.js instalado.
-- npm instalado.
-- Git instalado.
-- Banco de dados configurado.
-
-### 2. Clonar o repositório
+## Como rodar
 
 ```bash
-git clone URL_DO_REPOSITORIO
-```
-
-### 3. Acessar a pasta do projeto
-
-```bash
-cd Backend-jogos
-```
-
-### 4. Instalar as dependências
-
-```bash
+cp .env.example .env          # ajuste DATABASE_URL, JWT_SECRET e PIX_WEBHOOK_SECRET
 npm install
+npx prisma migrate dev --name init    # ou: npx prisma db push
+npm run dev
+npm test
 ```
 
-### 5. Configurar as variáveis de ambiente
+Token de admin para desenvolvimento (o schema não tem tabela de usuários): `npm run token:admin`.
+Use como `Authorization: Bearer <token>` nas rotas `/api/v1/admin/*`.
 
-Crie um arquivo `.env` na raiz do projeto e configure as variáveis necessárias.
+## SOLID aplicado
 
-Exemplo:
+| Princípio | Onde |
+|---|---|
+| **S** | Cada service cuida de um assunto; `EncerramentoPedidoService` só libera reservas; validação fica em `Validador`. |
+| **O** | `PedidoService` não conhece rifa/bingo/vaquinha: usa `EstrategiaPedido`. Novo jogo = nova estratégia registrada no container. |
+| **L** | Qualquer `PixGateway` (mock ou real) e qualquer `EstrategiaPedido` são intercambiáveis. |
+| **I** | Interfaces pequenas: `PixGateway` (4 métodos), `EstrategiaPedido` (3 métodos). |
+| **D** | Services recebem repositórios, gateway e `TransactionRunner` por construtor; `repositories/container.ts` é o único lugar que instancia classes concretas. |
 
-```env
-DATABASE_URL="SUA_URL_DE_CONEXAO"
-```
+## Regras de negócio implementadas
 
-### 6. Gerar o Prisma Client
+**Pedido (rifa, bingo e vaquinha usam o mesmo `POST /pedidos`)**
+- Preço e total são sempre calculados no servidor. O front só envia o valor livre da vaquinha (mín. R$ 5,00, máx. R$ 100.000,00).
+- Reserva **atômica**: `UPDATE ... WHERE status = 'disponivel'` dentro de transação. Se qualquer item já estiver ocupado, nada é reservado e a API responde `409`.
+- A reserva vale `PIX_EXPIRA_MINUTOS` (15). Depois disso o pedido vira `expirado` e os itens voltam ao estoque (job de 1 min + expiração sob demanda ao listar, reservar e consultar).
+- Compra sem login: o participante `{nome, contato}` vira um `Cliente` (reaproveita por e-mail, ou por telefone + nome).
+- O acesso ao pedido é pelo `X-Pedido-Token` (JWT com escopo próprio, 7 dias).
+- Cancelar (`DELETE /pedidos/{id}`) só pendente; pedido pago devolve `409`.
+
+**Webhook PIX (`POST /webhooks/pix`)**
+- Só marca como pago com assinatura HMAC válida (`x-signature`, sobre o corpo bruto).
+- Idempotente: reenvios não repetem o efeito (transições condicionais no banco).
+- O valor pago precisa ser igual ao cobrado (`422` se divergir).
+- Pagamento que chega depois da expiração fica como `pago_apos_expiracao` para estorno manual.
+
+**Rifa**: números 1..N gerados na criação; sorteio informado pelo admin; ganhador é quem tem o número `vendido` (sem comprador, sem ganhador); não sorteia duas vezes.
+**Bingo**: cartelas 3x5 geradas na criação (padrão B-I-N-G-O, 75 bolas); a 1ª bola fecha as vendas; bola não repete; concorrem só cartelas vendidas; quadra, linha e cartela cheia; cartela cheia encerra o bingo.
+**Vaquinha**: doação nasce `pendente`; ao pagar, `valorArrecadado` sobe com incremento atômico; apoiadores listam só doações pagas; anônimo aparece como "Anônimo" e os demais como "Nome I." (LGPD).
+**Exclusão de campanha**: `409` se houver pedido pago ou pendente.
+
+## Endpoints
+
+Base `/api/v1`. Erros: `{ "erro": { "codigo", "mensagem", "campos" } }`. Listas: `?pagina=1&limite=20` e `{ "dados": [], "total" }`.
+
+Públicos: `GET /resumo`, `/rifas`, `/rifas/{id}`, `/rifas/{id}/numeros`, `/vaquinhas`, `/vaquinhas/{id}`, `/vaquinhas/{id}/apoiadores`, `/bingos`, `/bingos/{id}`, `/bingos/{id}/cartelas`, `/bingos/{id}/sorteio`; `POST /pedidos`, `GET|DELETE /pedidos/{id}`; `POST /webhooks/pix`.
+
+Admin (JWT, papel `admin`): `POST|PATCH|DELETE /admin/rifas`, `POST /admin/rifas/{id}/sorteio`, `POST|PATCH|DELETE /admin/vaquinhas`, `POST|PATCH|DELETE /admin/bingos`, `POST /admin/bingos/{id}/numeros-sorteados`, `GET /admin/pedidos`, CRUD `/admin/clientes`.
+
+## Testando o fluxo PIX com o mock
 
 ```bash
-npx prisma generate
+# 1) criar pedido de rifa
+curl -X POST localhost:3000/api/v1/pedidos -H 'content-type: application/json' \
+  -d '{"tipo":"rifa","campanhaId":1,"participante":{"nome":"Maria da Silva","contato":"(83) 99999-0000"},"numeros":[5,8]}'
+# 2) simular o webhook (use o transacaoId do pagamento e o valor em centavos)
+BODY='{"transacaoId":"<id>","valor":2000,"status":"pago"}'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$PIX_WEBHOOK_SECRET" | awk '{print $2}')
+curl -X POST localhost:3000/api/v1/webhooks/pix -H 'content-type: application/json' -H "x-signature: $SIG" -d "$BODY"
 ```
-
-### 7. Executar a aplicação
-
-Utilize o comando de execução definido no arquivo `package.json`.
-
-## Organização do Código
-
-O projeto possui uma estrutura organizada em diretórios para facilitar a manutenção e evolução do sistema:
-
-- **controllers:** responsáveis por receber e tratar as requisições.
-- **routes:** responsáveis por definir os caminhos e endpoints da API.
-- **services:** responsáveis pelas regras de negócio.
-- **docs:** diretório destinado à documentação do sistema.
-- **prisma:** contém o esquema relacionado ao banco de dados.
-
-## Público-alvo
-
-A plataforma é destinada à **Casa São Domingos Sávio – Campina Grande/PB**, tendo como propósito apoiar suas iniciativas de arrecadação beneficente por meio de recursos tecnológicos.
-
-A solução pretende aproximar a instituição da comunidade, incentivando a solidariedade e facilitando a participação em rifas, bingos, leilões e vaquinhas on-line.
-
-## Desenvolvimento
-
-Este projeto encontra-se em desenvolvimento e poderá receber novas funcionalidades, melhorias e atualizações conforme as necessidades da instituição e a evolução da plataforma.
-
-## Licença
-
-A licença e as condições de utilização deste projeto deverão ser definidas pelos responsáveis pelo desenvolvimento.
-
----
-
-**Tecnologia a serviço da solidariedade!**
-
-Projeto desenvolvido com finalidade social e tecnológica para a Casa São Domingos Sávio – Campina Grande/PB.

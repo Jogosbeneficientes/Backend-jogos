@@ -29,7 +29,7 @@ model Bingo {
 model CartelaBingo {
   id        Int      @id @default(autoincrement())
   bingoId   Int      @map("bingo_id")
-  usuarioId Int      @map("usuario_id")
+  usuarioId Int?     @map("usuario_id") // AJUSTE: opcional, pois a cartela nasce sem dono (antes de ser reservada/vendida)
   numeros   Int[]
   status    String
   criadoEm  DateTime @default(now()) @map("criado_em")
@@ -145,6 +145,7 @@ model NumeroRifa {
 
   rifa         Rifa      @relation(fields: [rifaId], references: [id], onDelete: Cascade)
 
+  @@unique([rifaId, numero]) // AJUSTE: impede número duplicado na mesma rifa
   @@map("numero_rifas")
 }
 

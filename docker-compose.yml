@@ -1,0 +1,39 @@
+services:
+  api-jogos:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: api-jogos-beneficentes
+    restart: always
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
+      PIX_WEBHOOK_SECRET: ${PIX_WEBHOOK_SECRET:?defina PIX_WEBHOOK_SECRET}
+      PIX_EXPIRA_MINUTOS: 15
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      DATABASE_URL: "postgresql://jogos_user:${DB_PASSWORD:?defina DB_PASSWORD}@api-jogos-db:5432/jogos_beneficentes?schema=public"
+    depends_on:
+      api-jogos-db:
+        condition: service_healthy
+
+  api-jogos-db:
+    image: postgres:16-alpine
+    container_name: api-jogos-db
+    restart: always
+    environment:
+      POSTGRES_USER: jogos_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD}
+      POSTGRES_DB: jogos_beneficentes
+    volumes:
+      - jogos_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jogos_user -d jogos_beneficentes"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  jogos_pgdata:
