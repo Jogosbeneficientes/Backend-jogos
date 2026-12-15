@@ -1,10 +1,11 @@
-import { Router } from "express";
-import { listarVaquinhas, buscarVaquinhaPorId, listarApoiadores, listarSorteios } from "../controllers/vaquinhaController.js";
-const router = Router();
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const vaquinhaController_js_1 = require("../controllers/vaquinhaController.js");
+const router = (0, express_1.Router)();
 // Mapeia os caminhos HTTP das URLs aos métodos do controlador correspondentes
-router.get('/vaquinha', listarVaquinhas);
-router.get('/vaquinhaId', buscarVaquinhaPorId);
-router.get('/apoiadores', listarApoiadores);
-router.get('/sorteios', listarSorteios);
-export default router;
-//# sourceMappingURL=vaquinhaRoutes.js.map
+router.get('/vaquinha', vaquinhaController_js_1.listarVaquinhas);
+router.get('/vaquinhaId', vaquinhaController_js_1.buscarVaquinhaPorId);
+router.get('/apoiadores', vaquinhaController_js_1.listarApoiadores);
+router.get('/sorteios', vaquinhaController_js_1.listarSorteios);
+exports.default = router;

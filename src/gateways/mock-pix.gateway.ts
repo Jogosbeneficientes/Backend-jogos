@@ -25,6 +25,8 @@ export class MockPixGateway implements PixGateway {
     return dataUrl.replace(/^data:image\/png;base64,/, '');
   }
 
+  async cancelarCobranca(_transacaoId: string): Promise<void> {}
+
   assinaturaValida(corpoBruto: Buffer | undefined, assinatura: string | undefined): boolean {
     if (!corpoBruto || !assinatura) return false;
     const esperada = createHmac('sha256', env.pixWebhookSecret).update(corpoBruto).digest();
@@ -37,7 +39,7 @@ export class MockPixGateway implements PixGateway {
     return recebida.length === esperada.length && timingSafeEqual(recebida, esperada);
   }
 
-  interpretarEvento(corpo: unknown): EventoPix | null {
+  async interpretarEvento(corpo: unknown): Promise<EventoPix | null> {
     if (typeof corpo !== 'object' || corpo === null) return null;
     const { transacaoId, valor, status } = corpo as Record<string, unknown>;
     if (typeof transacaoId !== 'string' || typeof valor !== 'number' || typeof status !== 'string') return null;

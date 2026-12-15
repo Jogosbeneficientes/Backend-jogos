@@ -1,5 +1,8 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.listarSorteios = exports.listarApoiadores = exports.buscarVaquinhaPorId = exports.listarVaquinhas = void 0;
 // Listar todas as rifas
-export const listarVaquinhas = async (req, res) => {
+const listarVaquinhas = async (req, res) => {
     try {
         res.status(200).json({
             mensagem: "Listagem das vaquinhas"
@@ -11,8 +14,9 @@ export const listarVaquinhas = async (req, res) => {
         });
     }
 };
+exports.listarVaquinhas = listarVaquinhas;
 // Buscar rifa por ID
-export const buscarVaquinhaPorId = async (req, res) => {
+const buscarVaquinhaPorId = async (req, res) => {
     try {
         const { id } = req.params;
         res.status(200).json({
@@ -26,8 +30,9 @@ export const buscarVaquinhaPorId = async (req, res) => {
         });
     }
 };
+exports.buscarVaquinhaPorId = buscarVaquinhaPorId;
 // Listar números da rifa
-export const listarApoiadores = async (req, res) => {
+const listarApoiadores = async (req, res) => {
     try {
         res.status(200).json({
             mensagem: "Listagem dos apoiadores"
@@ -39,7 +44,8 @@ export const listarApoiadores = async (req, res) => {
         });
     }
 };
-export const listarSorteios = async (req, res) => {
+exports.listarApoiadores = listarApoiadores;
+const listarSorteios = async (req, res) => {
     try {
         res.status(200).json({
             mensagem: "Listagem dos sorteios"
@@ -51,4 +57,4 @@ export const listarSorteios = async (req, res) => {
         });
     }
 };
-//# sourceMappingURL=vaquinhaController.js.map
+exports.listarSorteios = listarSorteios;

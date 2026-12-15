@@ -1,5 +1,6 @@
 import { TransactionRunner } from '../config/database';
 import { env } from '../config/env';
+import { PixGateway } from '../gateways/pix.gateway';
 import { Pedido, StatusPagamento, StatusPedido } from '../models/pedido.model';
 import { PagamentoRepository } from '../repositories/pagamento.repository';
 import { PedidoRepository } from '../repositories/pedido.repository';
@@ -16,13 +17,20 @@ export class EncerramentoPedidoService {
     private pedidoRepository: PedidoRepository,
     private pagamentoRepository: PagamentoRepository,
     private estrategias: EstrategiasPedido,
-    private transacoes: TransactionRunner
+    private transacoes: TransactionRunner,
+    private pixGateway: PixGateway
   ) {}
 
   /** Encerra um pedido PENDENTE. Retorna false se outra operação já o tinha mudado (idempotente). */
   async encerrar(pedido: Pedido, motivo: MotivoEncerramento): Promise<boolean> {
     const novoStatus = motivo === 'expirado' ? StatusPedido.EXPIRADO : StatusPedido.CANCELADO;
     const novoStatusPagamento = motivo === 'expirado' ? StatusPagamento.EXPIRADO : StatusPagamento.CANCELADO;
+
+    for (const pagamento of pedido.pagamentos) {
+      if (pagamento.status === StatusPagamento.PENDENTE && pagamento.transacaoId) {
+        await this.pixGateway.cancelarCobranca(pagamento.transacaoId);
+      }
+    }
 
     return this.transacoes.executar(async (tx) => {
       const mudou = await this.pedidoRepository.transicionarStatus(pedido.id, [StatusPedido.PENDENTE], novoStatus, tx);

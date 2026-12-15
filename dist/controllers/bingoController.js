@@ -1,5 +1,8 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.listarCartelas = exports.buscarBingoPorId = exports.listarBingos = void 0;
 // Listar todas os bingos
-export const listarBingos = async (req, res) => {
+const listarBingos = async (req, res) => {
     try {
         res.status(200).json({
             mensagem: "Listagem dos Bingos"
@@ -11,8 +14,9 @@ export const listarBingos = async (req, res) => {
         });
     }
 };
+exports.listarBingos = listarBingos;
 // Buscar rifa por ID
-export const buscarBingoPorId = async (req, res) => {
+const buscarBingoPorId = async (req, res) => {
     try {
         const { id } = req.params;
         res.status(200).json({
@@ -26,8 +30,9 @@ export const buscarBingoPorId = async (req, res) => {
         });
     }
 };
+exports.buscarBingoPorId = buscarBingoPorId;
 // Listar números da rifa
-export const listarCartelas = async (req, res) => {
+const listarCartelas = async (req, res) => {
     try {
         res.status(200).json({
             mensagem: "Listagem das cartelas"
@@ -39,4 +44,4 @@ export const listarCartelas = async (req, res) => {
         });
     }
 };
-//# sourceMappingURL=bingoController.js.map
+exports.listarCartelas = listarCartelas;

@@ -1,6 +1,8 @@
 import express from 'express';
 import 'express-async-errors';
 import cors from 'cors';
+import swaggerUi from 'swagger-ui-express';
+import swaggerDocs from './config/swagger';
 import { routes } from './routes';
 import { errorMiddleware } from './middlewares/error.middleware';
 import { AppError } from './utils/AppError';
@@ -14,6 +16,11 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Pedido-Token', 'X-Signature'],
   })
 );
+
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
+app.get('/api-docs.json', (_req, res) => {
+  res.json(swaggerDocs);
+});
 
 // Guarda o corpo bruto: a assinatura do webhook PIX é calculada sobre ele.
 app.use(

@@ -41,6 +41,7 @@ export interface Pagamento {
   codigoPix?: string;
   transacaoId?: string;
   status: StatusPagamento;
+  expiraEm?: Date;
   dataPagamento?: Date;
   criadoEm: Date;
 }

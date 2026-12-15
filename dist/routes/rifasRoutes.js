@@ -1,9 +1,10 @@
-import { Router } from "express";
-import { listarRifas, buscarRifaPorId, listarNumeros } from "../controllers/rifasController.js";
-const router = Router();
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const rifasController_js_1 = require("../controllers/rifasController.js");
+const router = (0, express_1.Router)();
 // Rotas de rifas
-router.get("/rifas", listarRifas);
-router.get("/rifas/:id", buscarRifaPorId);
-router.get("/numeros", listarNumeros);
-export default router;
-//# sourceMappingURL=rifasRoutes.js.map
+router.get("/rifas", rifasController_js_1.listarRifas);
+router.get("/rifas/:id", rifasController_js_1.buscarRifaPorId);
+router.get("/numeros", rifasController_js_1.listarNumeros);
+exports.default = router;

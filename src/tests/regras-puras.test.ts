@@ -92,7 +92,7 @@ test('dinheiro: conversão centavos <-> Decimal sem erro de ponto flutuante', ()
   assert.equal(centavosParaDecimal(1000).toString(), '10');
 });
 
-test('webhook PIX: assinatura HMAC do corpo bruto', () => {
+test('webhook PIX: assinatura HMAC do corpo bruto', async () => {
   process.env.PIX_WEBHOOK_SECRET = 'segredo-de-teste';
   const gateway = new MockPixGateway();
   const corpo = Buffer.from(JSON.stringify({ transacaoId: 'abc', valor: 2000, status: 'pago' }));
@@ -104,8 +104,12 @@ test('webhook PIX: assinatura HMAC do corpo bruto', () => {
   assert.equal(gateway.assinaturaValida(corpo, 'zzzz'), false);
   assert.equal(gateway.assinaturaValida(corpo, undefined), false);
   assert.equal(gateway.assinaturaValida(undefined, boa), false);
-  assert.deepEqual(gateway.interpretarEvento(JSON.parse(corpo.toString())), { transacaoId: 'abc', valor: 2000, pago: true });
-  assert.equal(gateway.interpretarEvento({ foo: 1 }), null);
+  assert.deepEqual(await gateway.interpretarEvento(JSON.parse(corpo.toString())), {
+    transacaoId: 'abc',
+    valor: 2000,
+    pago: true,
+  });
+  assert.equal(await gateway.interpretarEvento({ foo: 1 }), null);
 });
 
 test('gateway mock gera QR Code PNG em base64', async () => {

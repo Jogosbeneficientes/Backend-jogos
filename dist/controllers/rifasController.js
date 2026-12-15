@@ -1,5 +1,8 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.listarNumeros = exports.buscarRifaPorId = exports.listarRifas = void 0;
 // Listar todas as rifas
-export const listarRifas = async (req, res) => {
+const listarRifas = async (req, res) => {
     try {
         res.status(200).json({
             mensagem: "Listagem de rifas"
@@ -11,8 +14,9 @@ export const listarRifas = async (req, res) => {
         });
     }
 };
+exports.listarRifas = listarRifas;
 // Buscar rifa por ID
-export const buscarRifaPorId = async (req, res) => {
+const buscarRifaPorId = async (req, res) => {
     try {
         const { id } = req.params;
         res.status(200).json({
@@ -26,8 +30,9 @@ export const buscarRifaPorId = async (req, res) => {
         });
     }
 };
+exports.buscarRifaPorId = buscarRifaPorId;
 // Listar números da rifa
-export const listarNumeros = async (req, res) => {
+const listarNumeros = async (req, res) => {
     try {
         res.status(200).json({
             mensagem: "Listagem de números"
@@ -39,4 +44,4 @@ export const listarNumeros = async (req, res) => {
         });
     }
 };
-//# sourceMappingURL=rifasController.js.map
+exports.listarNumeros = listarNumeros;

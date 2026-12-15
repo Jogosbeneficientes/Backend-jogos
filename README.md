@@ -32,6 +32,21 @@ npm test
 Token de admin para desenvolvimento (o schema não tem tabela de usuários): `npm run token:admin`.
 Use como `Authorization: Bearer <token>` nas rotas `/api/v1/admin/*`.
 
+## Pagamentos PIX
+
+Em desenvolvimento, `PIX_PROVIDER=mock` mantém o fluxo de testes sem movimentar dinheiro. Para criar cobranças PIX dinâmicas reais no Asaas, configure no `.env`:
+
+```env
+PIX_PROVIDER=asaas
+ASAAS_API_URL=https://api-sandbox.asaas.com/v3
+ASAAS_API_KEY=<chave da conta Sandbox>
+ASAAS_WEBHOOK_TOKEN=<token configurado no webhook Asaas>
+```
+
+O adaptador cria/reutiliza o cliente e a cobrança PIX no Asaas, busca o QR Code dinâmico e o código copia e cola e confirma pagamentos consultando a cobrança na API do provedor. Consulte os guias oficiais de [cobrança PIX dinâmica](https://docs.asaas.com/docs/cobrancas-via-pix) e [webhooks de cobrança](https://docs.asaas.com/docs/webhook-para-cobrancas). Configure no painel Asaas um webhook para `https://<seu-host>/api/v1/webhooks/pix`, com o mesmo token em `asaas-access-token`, habilitando `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED`. Em produção, use `https://api.asaas.com/v3`, as credenciais de produção e `PIX_PROVIDER=asaas`; o modo mock é recusado.
+
+O vencimento informado pelo Asaas pode ser maior que o prazo de reserva local (`PIX_EXPIRA_MINUTOS`). A aplicação cancela a cobrança do provedor antes de liberar números/cartelas vencidos ou cancelados; se a cobrança já tiver sido paga, o webhook confirma o pedido normalmente. Teste primeiro com credenciais Sandbox. O schema adiciona a expiração do QR Code à tabela `pagamentos`; aplique o schema com `npx prisma db push` (o container já executa esse comando ao iniciar).
+
 ## SOLID aplicado
 
 | Princípio | Onde |
@@ -66,6 +81,8 @@ Use como `Authorization: Bearer <token>` nas rotas `/api/v1/admin/*`.
 ## Endpoints
 
 Base `/api/v1`. Erros: `{ "erro": { "codigo", "mensagem", "campos" } }`. Listas: `?pagina=1&limite=20` e `{ "dados": [], "total" }`.
+
+Documentação Swagger: `http://localhost:3000/api-docs` (interface) e `http://localhost:3000/api-docs.json` (especificação OpenAPI).
 
 Públicos: `GET /resumo`, `/rifas`, `/rifas/{id}`, `/rifas/{id}/numeros`, `/vaquinhas`, `/vaquinhas/{id}`, `/vaquinhas/{id}/apoiadores`, `/bingos`, `/bingos/{id}`, `/bingos/{id}/cartelas`, `/bingos/{id}/sorteio`; `POST /pedidos`, `GET|DELETE /pedidos/{id}`; `POST /webhooks/pix`.
 

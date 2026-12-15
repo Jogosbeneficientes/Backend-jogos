@@ -3,6 +3,8 @@
  * (Injeção de Dependência manual, igual ao projeto de referência).
  */
 import { TransactionRunner } from '../config/database';
+import { env } from '../config/env';
+import { AsaasPixGateway } from '../gateways/asaas-pix.gateway';
 import { MockPixGateway } from '../gateways/mock-pix.gateway';
 import { PixGateway } from '../gateways/pix.gateway';
 
@@ -40,8 +42,14 @@ import { WebhookController } from '../controllers/webhook.controller';
 
 // Infraestrutura
 const transacoes = new TransactionRunner();
-// Troque aqui pela implementação do provedor real quando o PIX for definido.
-const pixGateway: PixGateway = new MockPixGateway();
+const pixGateway: PixGateway =
+  env.pixProvider === 'asaas'
+    ? new AsaasPixGateway({
+        apiKey: env.asaasApiKey,
+        webhookToken: env.asaasWebhookToken,
+        apiUrl: env.asaasApiUrl,
+      })
+    : new MockPixGateway();
 
 // Repositórios
 const clienteRepository = new ClienteRepository();
@@ -66,7 +74,8 @@ export const encerramentoPedidoService = new EncerramentoPedidoService(
   pedidoRepository,
   pagamentoRepository,
   estrategias,
-  transacoes
+  transacoes,
+  pixGateway
 );
 const clienteService = new ClienteService(clienteRepository, pedidoRepository);
 const rifaService = new RifaService(

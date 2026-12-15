@@ -9,6 +9,7 @@ export interface NovoPagamento {
   metodo: string;
   codigoPix?: string;
   transacaoId?: string;
+  expiraEm?: Date;
 }
 
 export class PagamentoRepository {
@@ -21,6 +22,7 @@ export class PagamentoRepository {
       codigoPix: g.codigoPix ?? undefined,
       transacaoId: g.transacaoId ?? undefined,
       status: g.status as StatusPagamento,
+      expiraEm: g.expiraEm ?? undefined,
       dataPagamento: g.dataPagamento ?? undefined,
       criadoEm: g.criadoEm,
     };
@@ -34,6 +36,7 @@ export class PagamentoRepository {
         metodo: dados.metodo,
         codigoPix: dados.codigoPix,
         transacaoId: dados.transacaoId,
+        expiraEm: dados.expiraEm,
         status: StatusPagamento.PENDENTE,
       },
     });

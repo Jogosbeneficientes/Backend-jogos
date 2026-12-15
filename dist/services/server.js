@@ -1,4 +1,5 @@
-export {};
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
 /*import express from "express";
 import swaggerUi from "swagger-ui-express";
 import healthRoutes from "../routes/healthRoutes.js";
@@ -87,4 +88,3 @@ app.listen(PORT, () => {
   console.log(`Servidor rodando em http://localhost:${PORT}`);
   console.log(`Swagger: http://localhost:${PORT}/api-docs`);
 });*/ 
-//# sourceMappingURL=server.js.map

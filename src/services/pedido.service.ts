@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { TransactionRunner } from '../config/database';
 import { env } from '../config/env';
 import { CriarPedidoDTO, PedidoAdminResponse, PedidoResponse } from '../dtos/pedido.dto';
-import { PixGateway } from '../gateways/pix.gateway';
+import { CobrancaPix, PixGateway } from '../gateways/pix.gateway';
 import { Pagamento, Pedido, StatusPagamento, StatusPedido, TIPOS_PEDIDO, TipoPedido } from '../models/pedido.model';
 import { ClienteRepository } from '../repositories/cliente.repository';
 import { FiltrosPedido, PedidoRepository } from '../repositories/pedido.repository';
@@ -68,12 +68,23 @@ export class PedidoService {
 
     // 2) Cobrança no provedor. Se falhar, desfazemos a reserva (compensação).
     let pagamento: Pagamento;
+    let cobranca: CobrancaPix | undefined;
     try {
-      const cobranca = await this.pixGateway.criarCobranca({
+      const participante = await this.clienteRepository.buscarPorId(pedido.usuarioId);
+      if (!participante) {
+        throw new AppError('Participante do pedido não encontrado.', 500, 'PARTICIPANTE_NAO_ENCONTRADO');
+      }
+
+      cobranca = await this.pixGateway.criarCobranca({
         pedidoId: pedido.id,
         valor: pedido.valorTotal,
         descricao: this.descrever(pedido),
         expiraEm,
+        pagador: {
+          nome: participante.nome,
+          email: participante.email,
+          telefone: participante.telefone,
+        },
       });
       pagamento = await this.pagamentoRepository.criar({
         pedidoId: pedido.id,
@@ -81,9 +92,17 @@ export class PedidoService {
         metodo: 'pix',
         codigoPix: cobranca.copiaECola,
         transacaoId: cobranca.transacaoId,
+        expiraEm: cobranca.expiraEm,
       });
     } catch (erro) {
       console.error('Falha ao criar cobrança PIX:', erro);
+      if (cobranca) {
+        try {
+          await this.pixGateway.cancelarCobranca(cobranca.transacaoId);
+        } catch (erroCancelamento) {
+          console.error(`Falha ao cancelar cobrança PIX ${cobranca.transacaoId}:`, erroCancelamento);
+        }
+      }
       await this.encerramento.encerrar(pedido, 'cancelado');
       throw new AppError('Não foi possível gerar o PIX agora. Tente novamente.', 502, 'PIX_INDISPONIVEL');
     }
@@ -205,7 +224,8 @@ export class PedidoService {
         ? {
             qrCodeBase64: await this.pixGateway.gerarQrCodeBase64(pagamento.codigoPix),
             copiaECola: pagamento.codigoPix,
-            expiraEm: new Date(pedido.criadoEm.getTime() + env.pixExpiraMinutos * 60_000),
+            expiraEm:
+              pagamento.expiraEm ?? new Date(pedido.criadoEm.getTime() + env.pixExpiraMinutos * 60_000),
           }
         : undefined;
 

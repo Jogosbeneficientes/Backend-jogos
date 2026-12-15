@@ -28,7 +28,7 @@ export class PagamentoWebhookService {
       throw new AppError('Assinatura do webhook inválida.', 401, 'ASSINATURA_INVALIDA');
     }
 
-    const evento = this.pixGateway.interpretarEvento(corpo);
+    const evento = await this.pixGateway.interpretarEvento(corpo);
     if (!evento) {
       throw new AppError('Evento de webhook em formato inválido.', 400, 'EVENTO_INVALIDO');
     }

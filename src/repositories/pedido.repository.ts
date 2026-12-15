@@ -53,6 +53,7 @@ export class PedidoRepository {
             codigoPix: g.codigoPix ?? undefined,
             transacaoId: g.transacaoId ?? undefined,
             status: g.status as StatusPagamento,
+            expiraEm: g.expiraEm ?? undefined,
             dataPagamento: g.dataPagamento ?? undefined,
             criadoEm: g.criadoEm,
           })
