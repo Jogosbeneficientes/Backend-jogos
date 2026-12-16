@@ -42,7 +42,7 @@ import { WebhookController } from '../controllers/webhook.controller';
 
 // Infraestrutura
 const transacoes = new TransactionRunner();
-const pixGateway: PixGateway =
+const pixGateway: PixGateway = 
   env.pixProvider === 'asaas'
     ? new AsaasPixGateway({
         apiKey: env.asaasApiKey,
@@ -50,6 +50,8 @@ const pixGateway: PixGateway =
         apiUrl: env.asaasApiUrl,
       })
     : new MockPixGateway();
+console.log('PIX_PROVIDER:', env.pixProvider);
+console.log('Gateway ativo:', pixGateway.constructor.name);
 
 // Repositórios
 const clienteRepository = new ClienteRepository();

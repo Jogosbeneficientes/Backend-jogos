@@ -118,12 +118,25 @@ export class AsaasPixGateway implements PixGateway {
 
     const evento = corpo.event;
     const paymentId = corpo.payment.id;
-    if (
+   if (
       typeof paymentId !== 'string' ||
-      (evento !== 'PAYMENT_CONFIRMED' && evento !== 'PAYMENT_RECEIVED')
-    ) {
-      return null;
-    }
+    !paymentId.trim() ||
+    typeof evento !== 'string' ||
+    !evento.trim()
+) {
+  return null;
+}
+
+if (
+  evento !== 'PAYMENT_CONFIRMED' &&
+  evento !== 'PAYMENT_RECEIVED'
+) {
+  return {
+    transacaoId: paymentId,
+    valor: 0,
+    pago: false,
+  };
+}
 
     const resposta = await this.request('GET', `/payments/${encodeURIComponent(paymentId)}`);
     this.exigirSucesso(resposta, 'confirmar pagamento PIX');

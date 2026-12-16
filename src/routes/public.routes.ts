@@ -324,8 +324,8 @@ publicRoutes.get('/bingos/:id/sorteio', bingoController.sorteio);
  *   post:
  *     operationId: receberWebhookPix
  *     tags: [Webhooks]
- *     summary: Recebe a confirmação assinada de pagamento PIX
- *     description: A assinatura HMAC-SHA256 precisa corresponder ao corpo bruto. Reenvios são idempotentes.
+ *     summary: Recebe eventos de pagamento PIX
+ *     description: O Asaas utiliza o header asaas-access-token. O gateway Mock utiliza assinatura HMAC-SHA256. Reenvios são idempotentes.
  *     security:
  *       - AsaasWebhookToken: []
  *       - PixSignature: []
