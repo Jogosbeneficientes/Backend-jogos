@@ -32,6 +32,16 @@ npm test
 Token de admin para desenvolvimento (o schema não tem tabela de usuários): `npm run token:admin`.
 Use como `Authorization: Bearer <token>` nas rotas `/api/v1/admin/*`.
 
+## CORS do frontend
+
+Em desenvolvimento, a API permite por padrão `http://localhost:5173` e `http://127.0.0.1:5173`. Configure `CORS_ORIGIN` com uma lista de origens separadas por vírgula para usar outras portas ou o domínio publicado do frontend. Use `*` sozinho para permitir qualquer origem:
+
+```env
+CORS_ORIGIN=*
+```
+
+`*` permite que qualquer site faça chamadas de navegador à API; prefira origens específicas quando possível. CORS não substitui autenticação/autorização da API. Informe somente a origem (protocolo, host e porta), sem caminho ou barra final, quando usar a lista. Em produção, `CORS_ORIGIN` é obrigatório. O CORS libera `Authorization` para tokens Bearer e `X-Pedido-Token` para consulta de pedidos, mas não habilita cookies/credenciais cross-site.
+
 ## Pagamentos PIX
 
 Em desenvolvimento, `PIX_PROVIDER=mock` mantém o fluxo de testes sem movimentar dinheiro. Para criar cobranças PIX dinâmicas reais no Asaas, configure no `.env`:
