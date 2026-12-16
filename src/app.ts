@@ -1,6 +1,7 @@
 import express from 'express';
 import 'express-async-errors';
 import cors from 'cors';
+import { corsOptions } from './config/cors';
 import swaggerUi from 'swagger-ui-express';
 import swaggerDocs from './config/swagger';
 import { routes } from './routes';
@@ -9,13 +10,7 @@ import { AppError } from './utils/AppError';
 
 export const app = express();
 
-app.use(
-  cors({
-    origin: process.env.CORS_ORIGIN || '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Pedido-Token', 'X-Signature','asaas-access-token',],
-  })
-);
+app.use(cors(corsOptions));
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
 app.get('/api-docs.json', (_req, res) => {
