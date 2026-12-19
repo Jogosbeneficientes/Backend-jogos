@@ -11,4 +11,5 @@ export interface ParticipanteDTO {
   nome: string;
   /** e-mail ou telefone */
   contato: string;
+  cpf: string;
 }

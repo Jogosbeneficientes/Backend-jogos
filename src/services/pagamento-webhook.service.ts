@@ -29,9 +29,7 @@ export class PagamentoWebhookService {
     }
 
     const evento = await this.pixGateway.interpretarEvento(corpo);
-    if (!evento) {
-      throw new AppError('Evento de webhook em formato inválido.', 400, 'EVENTO_INVALIDO');
-    }
+    if (!evento) return;
     if (!evento.pago) return; // outros eventos (ex.: criada, expirada) não alteram nada aqui
 
     const pagamento = await this.pagamentoRepository.buscarPorTransacaoId(evento.transacaoId);

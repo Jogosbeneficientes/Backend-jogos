@@ -79,9 +79,9 @@ export class ClienteRepository {
     return c ? this.mapearParaDominio(c) : null;
   }
 
-  async atualizar(id: number, dados: Partial<NovoCliente>): Promise<Cliente | null> {
+  async atualizar(id: number, dados: Partial<NovoCliente>, tx?: Db): Promise<Cliente | null> {
     try {
-      const c = await prisma.cliente.update({ where: { id }, data: dados });
+      const c = await (tx ?? prisma).cliente.update({ where: { id }, data: dados });
       return this.mapearParaDominio(c);
     } catch (erro) {
       if (ehErroPrisma(erro, 'P2025')) return null;

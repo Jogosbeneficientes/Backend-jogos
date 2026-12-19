@@ -81,23 +81,57 @@ export class ClienteService {
     const v = new Validador();
     const nome = v.texto('participante.nome', participante?.nome, { max: 120 });
     const contato = v.texto('participante.contato', participante?.contato, { max: 254 });
+    const cpf = v.texto('participante.cpf', participante?.cpf, { obrigatorio: true, max: 14 });
+    if (cpf && !cpfValido(cpf)) v.falhar('participante.cpf', 'Informe um CPF válido.');
     v.validar();
+    const cpfNormalizado = somenteDigitos(cpf!);
 
     if (emailValido(contato!)) {
       const email = contato!.toLowerCase();
       const existente = await this.clienteRepository.buscarPorEmail(email, tx);
-      return existente ?? this.clienteRepository.criar({ nome: nome!, email }, tx);
+      if (existente) return this.associarCpf(existente, cpfNormalizado, tx);
+      await this.garantirCpfDisponivel(cpfNormalizado, undefined, tx);
+      return this.clienteRepository.criar({ nome: nome!, email, cpf: cpfNormalizado }, tx);
     }
 
     if (telefoneValido(contato!)) {
       const telefone = somenteDigitos(contato!);
       const existente = await this.clienteRepository.buscarPorTelefoneENome(telefone, nome!, tx);
-      return existente ?? this.clienteRepository.criar({ nome: nome!, telefone }, tx);
+      if (existente) return this.associarCpf(existente, cpfNormalizado, tx);
+      await this.garantirCpfDisponivel(cpfNormalizado, undefined, tx);
+      return this.clienteRepository.criar({ nome: nome!, telefone, cpf: cpfNormalizado }, tx);
     }
 
     throw new AppError('Dados inválidos.', 400, 'VALIDACAO', {
       'participante.contato': 'Informe um e-mail válido ou um telefone com DDD.',
     });
+  }
+
+  private async associarCpf(cliente: Cliente, cpf: string, tx: Db): Promise<Cliente> {
+    if (cliente.cpf) {
+      if (cliente.cpf !== cpf) {
+        throw new AppError(
+          'O CPF informado não corresponde ao cadastro deste participante.',
+          409,
+          'PARTICIPANTE_CPF_DIVERGENTE'
+        );
+      }
+      return cliente;
+    }
+
+    await this.garantirCpfDisponivel(cpf, cliente.id, tx);
+    const atualizado = await this.clienteRepository.atualizar(cliente.id, { cpf }, tx);
+    if (!atualizado) {
+      throw new AppError('Participante não encontrado.', 404, 'CLIENTE_NAO_ENCONTRADO');
+    }
+    return atualizado;
+  }
+
+  private async garantirCpfDisponivel(cpf: string, ignorarId: number | undefined, tx: Db): Promise<void> {
+    const outro = await this.clienteRepository.buscarPorCpf(cpf, tx);
+    if (outro && outro.id !== ignorarId) {
+      throw new AppError('Já existe um participante com este CPF.', 409, 'CLIENTE_DUPLICADO');
+    }
   }
 
   private async garantirUnicidade(campos: Partial<NovoCliente>, ignorarId?: number): Promise<void> {

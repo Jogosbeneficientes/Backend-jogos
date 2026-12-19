@@ -1,3 +1,6 @@
+-- CreateSchema
+CREATE SCHEMA IF NOT EXISTS "public";
+
 -- CreateTable
 CREATE TABLE "bingo" (
     "id" SERIAL NOT NULL,
@@ -165,3 +168,4 @@ ALTER TABLE "pagamentos" ADD CONSTRAINT "pagamentos_pedido_id_fkey" FOREIGN KEY 
 
 -- AddForeignKey
 ALTER TABLE "numero_rifas" ADD CONSTRAINT "numero_rifas_rifa_id_fkey" FOREIGN KEY ("rifa_id") REFERENCES "rifas"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+

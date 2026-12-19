@@ -25,6 +25,7 @@ const swaggerOptions: swaggerJsdoc.Options = {
       { name: "Rifas", description: "Consulta e administração de rifas." },
       { name: "Vaquinhas", description: "Consulta e administração de vaquinhas." },
       { name: "Bingos", description: "Consulta e administração de bingos." },
+      { name: "Pagamentos", description: "Configuração pública e cobranças Pix." },
       { name: "Pedidos", description: "Compras, doações e pagamentos PIX." },
       { name: "Webhooks", description: "Eventos assinados do provedor PIX." },
       { name: "Admin - Pedidos", description: "Consulta administrativa de pedidos." },
@@ -36,7 +37,7 @@ const swaggerOptions: swaggerJsdoc.Options = {
           type: "http",
           scheme: "bearer",
           bearerFormat: "JWT",
-          description: "Token JWT de administrador.",
+          description: "JWT externo HS256 com id positivo, papel=admin, exp, iss=ADMIN_JWT_ISSUER e aud=ADMIN_JWT_AUDIENCE.",
         },
         PedidoToken: {
           type: "apiKey",
@@ -242,8 +243,9 @@ const swaggerOptions: swaggerJsdoc.Options = {
           properties: {
             nome: { type: "string", maxLength: 120 },
             contato: { type: "string", description: "E-mail válido ou telefone com DDD." },
+            cpf: { type: "string", maxLength: 14, description: "CPF válido do pagador, enviado ao provedor de pagamento." },
           },
-          required: ["nome", "contato"],
+          required: ["nome", "contato", "cpf"],
         },
         ItemPedido: {
           type: "object",
@@ -459,6 +461,8 @@ const swaggerOptions: swaggerJsdoc.Options = {
     `${routesDirectory}/index.js`,
     `${routesDirectory}/public.routes.ts`,
     `${routesDirectory}/public.routes.js`,
+    `${routesDirectory}/pagamentoRoutes.ts`,
+    `${routesDirectory}/pagamentoRoutes.js`,
     `${routesDirectory}/admin.routes.ts`,
     `${routesDirectory}/admin.routes.js`,
   ],

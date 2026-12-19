@@ -11,13 +11,27 @@ services:
       PORT: 3000
       NODE_ENV: production
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?defina ADMIN_JWT_SECRET}
+      ADMIN_JWT_ISSUER: ${ADMIN_JWT_ISSUER:?defina ADMIN_JWT_ISSUER}
+      ADMIN_JWT_AUDIENCE: ${ADMIN_JWT_AUDIENCE:?defina ADMIN_JWT_AUDIENCE}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       PIX_WEBHOOK_SECRET: ${PIX_WEBHOOK_SECRET:?defina PIX_WEBHOOK_SECRET}
       PIX_EXPIRA_MINUTOS: 15
-      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      PIX_PROVIDER: ${PIX_PROVIDER:?defina PIX_PROVIDER=asaas}
+      ASAAS_API_URL: ${ASAAS_API_URL:?defina ASAAS_API_URL}
+      ASAAS_API_KEY: ${ASAAS_API_KEY:?defina ASAAS_API_KEY}
+      ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:?defina ASAAS_WEBHOOK_TOKEN}
+      CORS_ORIGIN: ${CORS_ORIGIN:?defina CORS_ORIGIN com origens explícitas}
       DATABASE_URL: "postgresql://jogos_user:${DB_PASSWORD:?defina DB_PASSWORD}@api-jogos-db:5432/jogos_beneficentes?schema=public"
     depends_on:
       api-jogos-db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   api-jogos-db:
     image: postgres:16-alpine

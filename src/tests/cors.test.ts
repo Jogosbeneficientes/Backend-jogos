@@ -14,6 +14,8 @@ test('CORS parses a comma-separated allowlist and normalizes origins', () => {
 
 test('CORS defaults to local frontend origins and requires an explicit production allowlist', () => {
   assert.deepEqual(parseCorsOrigins(undefined, 'development'), [
+    'http://localhost:3001',
+    'http://127.0.0.1:3001',
     'http://localhost:5173',
     'http://127.0.0.1:5173',
   ]);
@@ -21,13 +23,24 @@ test('CORS defaults to local frontend origins and requires an explicit productio
 });
 
 test('CORS accepts wildcard only as the entire allowlist', () => {
-  assert.deepEqual(parseCorsOrigins('*', 'production'), ['*']);
+  assert.deepEqual(parseCorsOrigins('*', 'development'), ['*']);
+  assert.throws(() => parseCorsOrigins('*', 'production'), /não pode ser "\*" em produção/);
   assert.throws(() => parseCorsOrigins('*,https://frontend.example.com'), /Use "\*" sozinho/);
 });
 
 test('CORS rejects non-HTTP origins and origins containing paths', () => {
   assert.throws(() => parseCorsOrigins('file://frontend'), /HTTP\/HTTPS/);
   assert.throws(() => parseCorsOrigins('https://frontend.example.com/app'), /sem caminho/);
+});
+
+test('CORS requires HTTPS origins in production', () => {
+  assert.deepEqual(parseCorsOrigins('https://frontend.example.com', 'production'), [
+    'https://frontend.example.com',
+  ]);
+  assert.throws(
+    () => parseCorsOrigins('http://frontend.example.com', 'production'),
+    /HTTPS em produção/
+  );
 });
 
 test('CORS responds to allowed frontend preflight and withholds headers from other origins', async () => {
@@ -47,13 +60,31 @@ test('CORS responds to allowed frontend preflight and withholds headers from oth
       headers: {
         Origin: 'http://localhost:5173',
         'Access-Control-Request-Method': 'GET',
-        'Access-Control-Request-Headers': 'authorization,x-pedido-token',
+        'Access-Control-Request-Headers':
+          'authorization,x-pedido-token,ngrok-skip-browser-warning,asaas-access-token,x-signature',
       },
     });
     assert.equal(preflight.status, 204);
     assert.equal(preflight.headers.get('access-control-allow-origin'), 'http://localhost:5173');
     assert.match(preflight.headers.get('access-control-allow-headers') ?? '', /authorization/i);
     assert.match(preflight.headers.get('access-control-allow-headers') ?? '', /x-pedido-token/i);
+    assert.match(preflight.headers.get('access-control-allow-headers') ?? '', /ngrok-skip-browser-warning/i);
+    assert.doesNotMatch(
+      preflight.headers.get('access-control-allow-headers') ?? '',
+      /asaas-access-token|x-signature/i
+    );
+
+    const nextDevPreflight = await fetch(`${baseUrl}/health`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:3001',
+        'Access-Control-Request-Method': 'GET',
+        'Access-Control-Request-Headers': 'ngrok-skip-browser-warning',
+      },
+    });
+    assert.equal(nextDevPreflight.status, 204);
+    assert.equal(nextDevPreflight.headers.get('access-control-allow-origin'), 'http://localhost:3001');
+    assert.match(nextDevPreflight.headers.get('access-control-allow-headers') ?? '', /ngrok-skip-browser-warning/i);
 
     const disallowed = await fetch(`${baseUrl}/health`, {
       headers: { Origin: 'https://untrusted.example.com' },
@@ -69,7 +100,7 @@ test('CORS responds to allowed frontend preflight and withholds headers from oth
 
 test('CORS wildcard allows requests from any browser origin without credentials', async () => {
   const app = express();
-  app.use(cors(createCorsOptions(parseCorsOrigins('*', 'production'))));
+  app.use(cors(createCorsOptions(parseCorsOrigins('*', 'development'))));
   app.get('/health', (_req, res) => res.status(200).json({ status: 'online' }));
   const server = app.listen(0);
 

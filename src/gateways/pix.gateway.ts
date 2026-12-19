@@ -8,6 +8,7 @@ export interface CriarCobrancaPixParams {
   expiraEm: Date;
   pagador: {
     nome: string;
+    cpf: string;
     email?: string;
     telefone?: string;
   };
@@ -17,6 +18,16 @@ export interface CobrancaPix {
   transacaoId: string;
   copiaECola: string;
   expiraEm: Date;
+}
+
+export class PixGatewayError extends Error {
+  constructor(
+    message: string,
+    readonly code: 'PIX_RECEIVING_KEY_MISSING'
+  ) {
+    super(message);
+    this.name = 'PixGatewayError';
+  }
 }
 
 /** Evento de webhook já normalizado, independente do formato do provedor. */

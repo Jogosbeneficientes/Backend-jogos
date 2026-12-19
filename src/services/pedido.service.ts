@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken';
 import { TransactionRunner } from '../config/database';
-import { env } from '../config/env';
+import { env, LIMITES } from '../config/env';
 import { CriarPedidoDTO, PedidoAdminResponse, PedidoResponse } from '../dtos/pedido.dto';
-import { CobrancaPix, PixGateway } from '../gateways/pix.gateway';
+import { CobrancaPix, PixGateway, PixGatewayError } from '../gateways/pix.gateway';
 import { Pagamento, Pedido, StatusPagamento, StatusPedido, TIPOS_PEDIDO, TipoPedido } from '../models/pedido.model';
 import { ClienteRepository } from '../repositories/cliente.repository';
 import { FiltrosPedido, PedidoRepository } from '../repositories/pedido.repository';
@@ -60,6 +60,16 @@ export class PedidoService {
         agora,
         expiraEm,
       });
+      if (
+        env.pixProvider === 'asaas' &&
+        montagem.valorTotal < LIMITES.VALOR_MINIMO_COBRANCA_PIX_CENTAVOS
+      ) {
+        throw new AppError(
+          'O valor mínimo por cobrança Pix pelo Asaas é R$ 5,00. Selecione mais números ou cartelas para atingir esse total.',
+          422,
+          'VALOR_MINIMO_PIX'
+        );
+      }
       return this.pedidoRepository.criar(
         { usuarioId: participante.id, valorTotal: montagem.valorTotal, itens: montagem.itens },
         tx
@@ -74,6 +84,9 @@ export class PedidoService {
       if (!participante) {
         throw new AppError('Participante do pedido não encontrado.', 500, 'PARTICIPANTE_NAO_ENCONTRADO');
       }
+      if (!participante.cpf) {
+        throw new AppError('CPF do participante não encontrado.', 500, 'CPF_PARTICIPANTE_NAO_ENCONTRADO');
+      }
 
       cobranca = await this.pixGateway.criarCobranca({
         pedidoId: pedido.id,
@@ -82,6 +95,7 @@ export class PedidoService {
         expiraEm,
         pagador: {
           nome: participante.nome,
+          cpf: participante.cpf,
           email: participante.email,
           telefone: participante.telefone,
         },
@@ -104,6 +118,9 @@ export class PedidoService {
         }
       }
       await this.encerramento.encerrar(pedido, 'cancelado');
+      if (erro instanceof PixGatewayError && erro.code === 'PIX_RECEIVING_KEY_MISSING') {
+        throw new AppError(erro.message, 503, 'PIX_CONTA_SEM_CHAVE');
+      }
       throw new AppError('Não foi possível gerar o PIX agora. Tente novamente.', 502, 'PIX_INDISPONIVEL');
     }
 

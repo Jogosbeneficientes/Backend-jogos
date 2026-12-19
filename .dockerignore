@@ -5,3 +5,4 @@ dist
 *.tar.gz
 *.log
 deploy.ps1
+/backups

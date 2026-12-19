@@ -3,8 +3,18 @@ dotenv.config();
 
 import { app } from './app';
 import { encerramentoPedidoService } from './repositories/container';
+import { env } from './config/env';
 
 const PORT = Number(process.env.PORT) || 3000;
+
+if (process.env.NODE_ENV === 'production') {
+  void env.jwtSecret;
+  void env.adminJwtSecret;
+  void env.adminJwtIssuer;
+  void env.adminJwtAudience;
+  void env.pixWebhookSecret;
+  void env.trustProxyHops;
+}
 
 app.listen(PORT, () => {
   console.log(`Jogos Beneficentes API rodando em http://localhost:${PORT}/api/v1`);

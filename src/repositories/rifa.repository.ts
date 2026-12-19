@@ -42,7 +42,11 @@ export class RifaRepository {
 
   /** Cria a rifa e já gera todos os números como "disponivel" (mesma transação). */
   async criar(dados: NovaRifa, tx?: Db): Promise<Rifa> {
-    const db = tx ?? prisma;
+    if (!tx) {
+      return prisma.$transaction((transaction) => this.criar(dados, transaction));
+    }
+
+    const db = tx;
     const rifa = await db.rifa.create({
       data: {
         titulo: dados.titulo,

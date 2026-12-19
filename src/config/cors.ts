@@ -1,6 +1,12 @@
-import { CorsOptions } from 'cors';
+import 'dotenv/config';
+import type { CorsOptions } from 'cors';
 
-const ORIGENS_DESENVOLVIMENTO = ['http://localhost:5173', 'http://127.0.0.1:5173'];
+const ORIGENS_DESENVOLVIMENTO = [
+  'http://localhost:3001',
+  'http://127.0.0.1:3001',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
 
 export function parseCorsOrigins(
   configuredOrigins: string | undefined,
@@ -13,7 +19,12 @@ export function parseCorsOrigins(
     return [...ORIGENS_DESENVOLVIMENTO];
   }
 
-  if (configuredOrigins.trim() === '*') return ['*'];
+  if (configuredOrigins.trim() === '*') {
+    if (nodeEnvironment === 'production') {
+      throw new Error('CORS_ORIGIN não pode ser "*" em produção; informe origens explícitas.');
+    }
+    return ['*'];
+  }
 
   const origins = configuredOrigins.split(',').map((value) => {
     const trimmed = value.trim();
@@ -26,6 +37,10 @@ export function parseCorsOrigins(
       url = new URL(trimmed);
     } catch {
       throw new Error(`Origem inválida em CORS_ORIGIN: ${trimmed}`);
+    }
+
+    if (nodeEnvironment === 'production' && url.protocol !== 'https:') {
+      throw new Error(`CORS_ORIGIN deve usar HTTPS em produção: ${trimmed}`);
     }
 
     if (
@@ -54,8 +69,7 @@ export function createCorsOptions(allowedOrigins: readonly string[]): CorsOption
       'Content-Type',
       'Authorization',
       'X-Pedido-Token',
-      'X-Signature',
-      'asaas-access-token',
+      'ngrok-skip-browser-warning',
     ],
     optionsSuccessStatus: 204,
     maxAge: 600,

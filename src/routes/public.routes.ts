@@ -1,11 +1,9 @@
-import { Router } from 'express';
+import { Router } from 'express';  
 import {
   bingoController,
-  pedidoController,
   resumoController,
   rifaController,
   vaquinhaController,
-  webhookController,
 } from '../repositories/container';
 
 export const publicRoutes = Router();
@@ -325,7 +323,7 @@ publicRoutes.get('/bingos/:id/sorteio', bingoController.sorteio);
  *     operationId: receberWebhookPix
  *     tags: [Webhooks]
  *     summary: Recebe eventos de pagamento PIX
- *     description: O Asaas utiliza o header asaas-access-token. O gateway Mock utiliza assinatura HMAC-SHA256. Reenvios são idempotentes.
+ *     description: O Asaas utiliza o header asaas-access-token. O gateway Mock utiliza assinatura HMAC-SHA256. Eventos não relacionados a pagamento são ignorados e reenvios são idempotentes.
  *     security:
  *       - AsaasWebhookToken: []
  *       - PixSignature: []
@@ -334,12 +332,22 @@ publicRoutes.get('/bingos/:id/sorteio', bingoController.sorteio);
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             properties:
- *               transacaoId: { type: string }
- *               valor: { type: integer, description: Valor em centavos. }
- *               status: { type: string, example: pago }
- *             required: [transacaoId, valor, status]
+ *             oneOf:
+ *               - type: object
+ *                 required: [event, payment]
+ *                 properties:
+ *                   event: { type: string, example: PAYMENT_RECEIVED }
+ *                   payment:
+ *                     type: object
+ *                     required: [id]
+ *                     properties:
+ *                       id: { type: string, example: pay_123 }
+ *               - type: object
+ *                 required: [transacaoId, valor, status]
+ *                 properties:
+ *                   transacaoId: { type: string }
+ *                   valor: { type: integer, description: Valor em centavos. }
+ *                   status: { type: string, example: pago }
  *     responses:
  *       '200':
  *         description: Evento recebido ou ignorado por não representar pagamento.
@@ -353,9 +361,3 @@ publicRoutes.get('/bingos/:id/sorteio', bingoController.sorteio);
  *       default:
  *         $ref: '#/components/responses/Erro'
  */
-publicRoutes.post('/pedidos', pedidoController.criar);
-publicRoutes.get('/pedidos/:id', pedidoController.buscarPorId);
-publicRoutes.delete('/pedidos/:id', pedidoController.cancelar);
-
-// Autenticado pela assinatura do provedor (não por JWT)
-publicRoutes.post('/webhooks/pix', webhookController.pix);

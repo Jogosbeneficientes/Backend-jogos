@@ -16,10 +16,43 @@ test('Swagger exposes every active API endpoint', async () => {
       fetch(`${baseUrl}/api-docs`),
       fetch(`${baseUrl}/api-docs.json`),
     ]);
+    const [apiResponse, pixConfigResponse, pedidoResponse, webhookResponse] = await Promise.all([
+      fetch(`${baseUrl}/api/v1`),
+      fetch(`${baseUrl}/api/v1/pagamentos/configuracao`),
+      fetch(`${baseUrl}/api/v1/pedidos/nao-e-um-id`),
+      fetch(`${baseUrl}/api/v1/webhooks/pix`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({}),
+      }),
+    ]);
 
     assert.equal(uiResponse.status, 200);
     assert.match(await uiResponse.text(), /Swagger UI/);
+    assert.equal(uiResponse.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(uiResponse.headers.get('content-security-policy'), null);
     assert.equal(specResponse.status, 200);
+    assert.equal(apiResponse.status, 200);
+    assert.equal(apiResponse.headers.get('x-content-type-options'), 'nosniff');
+    assert.ok(apiResponse.headers.get('content-security-policy'));
+    assert.equal(pixConfigResponse.status, 200);
+    const pixConfig = await pixConfigResponse.json();
+    assert.ok(pixConfig.provedor === 'mock' || pixConfig.provedor === 'asaas');
+    assert.equal(
+      pixConfig.estadoDaConta,
+      pixConfig.provedor === 'asaas' ? 'nao_verificada' : 'nao_aplicavel'
+    );
+    assert.deepEqual(await apiResponse.json(), {
+      status: 'online',
+      aplicacao: 'Jogos Beneficentes API',
+      versao: '1.0.0',
+      links: {
+        health: '/api/v1/health',
+        documentacao: '/api-docs',
+      },
+    });
+    assert.equal(pedidoResponse.status, 400);
+    assert.equal(webhookResponse.status, 401);
 
     const spec = (await specResponse.json()) as {
       servers?: { url: string }[];
@@ -32,6 +65,7 @@ test('Swagger exposes every active API endpoint', async () => {
     assert.equal(spec.servers?.[0]?.url, '/api/v1');
 
     const expectedOperations = [
+      'GET /',
       'GET /health',
       'GET /resumo',
       'GET /rifas',
@@ -44,6 +78,7 @@ test('Swagger exposes every active API endpoint', async () => {
       'GET /bingos/{id}',
       'GET /bingos/{id}/cartelas',
       'GET /bingos/{id}/sorteio',
+      'GET /pagamentos/configuracao',
       'POST /pedidos',
       'GET /pedidos/{id}',
       'DELETE /pedidos/{id}',

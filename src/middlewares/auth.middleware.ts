@@ -1,14 +1,17 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
+import jwt, { JwtPayload } from 'jsonwebtoken';
 import { AppError } from '../utils/AppError';
 import { env } from '../config/env';
-import { PapelUsuario } from '../@types/express';
+import type { PapelUsuario } from '../@types/express';
 
-interface TokenPayload {
-  id: number;
-  papel: PapelUsuario;
-  iat: number;
-  exp: number;
+function isAdminPayload(payload: string | JwtPayload): payload is JwtPayload & { id: number; papel: PapelUsuario; exp: number } {
+  return typeof payload !== 'string'
+    && typeof payload.id === 'number'
+    && Number.isSafeInteger(payload.id)
+    && payload.id > 0
+    && typeof payload.exp === 'number'
+    && payload.exp > Math.floor(Date.now() / 1000)
+    && payload.papel === 'admin';
 }
 
 export function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
@@ -18,16 +21,30 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
     throw new AppError('Token de autenticação não fornecido.', 401, 'NAO_AUTENTICADO');
   }
 
-  const [, token] = authHeader.split(' ');
-  if (!token) {
+  const match = /^Bearer\s+([^\s]+)$/i.exec(authHeader);
+  if (!match) {
     throw new AppError('Formato do token inválido. Esperado Bearer <TOKEN>.', 401, 'NAO_AUTENTICADO');
   }
 
+  const token = match[1];
+  const secret = env.adminJwtSecret;
+  const issuer = env.adminJwtIssuer;
+  const audience = env.adminJwtAudience;
+
   try {
-    const decoded = jwt.verify(token, env.jwtSecret) as TokenPayload;
+    const decoded = jwt.verify(token, secret, {
+      algorithms: ['HS256'],
+      issuer,
+      audience,
+      maxAge: '12h',
+    });
+    if (!isAdminPayload(decoded)) {
+      throw new AppError('Token administrativo inválido.', 401, 'TOKEN_INVALIDO');
+    }
     req.usuario = { id: decoded.id, papel: decoded.papel };
     return next();
-  } catch {
+  } catch (error) {
+    if (error instanceof AppError) throw error;
     throw new AppError('Token inválido ou expirado.', 401, 'TOKEN_INVALIDO');
   }
 }

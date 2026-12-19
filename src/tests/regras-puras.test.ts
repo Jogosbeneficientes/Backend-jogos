@@ -93,10 +93,11 @@ test('dinheiro: conversão centavos <-> Decimal sem erro de ponto flutuante', ()
 });
 
 test('webhook PIX: assinatura HMAC do corpo bruto', async () => {
-  process.env.PIX_WEBHOOK_SECRET = 'segredo-de-teste';
+  const segredoTeste = 'segredo-webhook-de-teste-com-32-bytes';
+  process.env.PIX_WEBHOOK_SECRET = segredoTeste;
   const gateway = new MockPixGateway();
   const corpo = Buffer.from(JSON.stringify({ transacaoId: 'abc', valor: 2000, status: 'pago' }));
-  const boa = createHmac('sha256', 'segredo-de-teste').update(corpo).digest('hex');
+  const boa = createHmac('sha256', segredoTeste).update(corpo).digest('hex');
   const outra = createHmac('sha256', 'outro').update(corpo).digest('hex');
 
   assert.equal(gateway.assinaturaValida(corpo, boa), true);

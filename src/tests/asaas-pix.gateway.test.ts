@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AsaasPixGateway } from '../gateways/asaas-pix.gateway';
+import { PixGatewayError } from '../gateways/pix.gateway';
 
 function resposta(body: unknown, status = 200): Response {
   return new Response(body === undefined ? undefined : JSON.stringify(body), {
@@ -47,7 +48,7 @@ test('Asaas cria cobrança PIX dinâmica e devolve o payload emitido pelo proved
     valor: 2590,
     descricao: 'Rifa #3 - números 4, 8',
     expiraEm: new Date('2026-12-15T20:45:00-03:00'),
-    pagador: { nome: 'Pessoa Teste', email: 'teste@example.com' },
+    pagador: { nome: 'Pessoa Teste', cpf: '529.982.247-25', email: 'teste@example.com' },
   });
 
   assert.equal(cobranca.transacaoId, 'pay_123');
@@ -59,13 +60,113 @@ test('Asaas cria cobrança PIX dinâmica e devolve o payload emitido pelo proved
   assert.ok(chamadas.every((chamada) => chamada.accessToken === 'sandbox-api-key'));
   assert.equal(chamadas[0].method, 'GET');
   assert.equal(chamadas[1].method, 'POST');
-  assert.deepEqual(chamadas[1].body, { name: 'Pessoa Teste', email: 'teste@example.com' });
+  assert.deepEqual(chamadas[1].body, {
+    name: 'Pessoa Teste',
+    cpfCnpj: '52998224725',
+    email: 'teste@example.com',
+  });
   assert.equal(chamadas[2].body?.customer, 'cus_123');
   assert.equal(chamadas[2].body?.billingType, 'PIX');
   assert.equal(chamadas[2].body?.value, 25.9);
   assert.equal(chamadas[2].body?.externalReference, 'pedido-7');
   assert.ok(String(chamadas[2].body?.dueDate).match(/^\d{4}-\d{2}-\d{2}$/));
   assert.equal(chamadas[3].method, 'GET');
+});
+
+test('Asaas inclui detalhes de validação sem expor credenciais ou contato do pagador', async () => {
+  let atualizouCpf = false;
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const url = String(input);
+    if (url.includes('/customers?email=')) {
+      return resposta({ data: [{ id: 'cus_123', email: 'teste@example.com' }] });
+    }
+    if (url.endsWith('/customers/cus_123')) {
+      atualizouCpf = init?.method === 'PUT'
+        && JSON.stringify(JSON.parse(String(init.body))) === JSON.stringify({ cpfCnpj: '52998224725' });
+      return resposta({ id: 'cus_123' });
+    }
+    if (url.endsWith('/payments')) {
+      return resposta(
+        {
+          errors: [
+            {
+              code: 'invalid_value',
+              description: 'Valor inválido para teste@example.com; contato 11987654321',
+            },
+          ],
+        },
+        400
+      );
+    }
+    return resposta({ errors: [{ code: 'unexpected_request', description: 'Unexpected request' }] }, 500);
+  };
+  const gateway = new AsaasPixGateway({
+    apiKey: 'sandbox-api-key',
+    webhookToken: 'webhook-secret',
+    apiUrl: 'https://api-sandbox.asaas.com/v3',
+    fetchImpl,
+  });
+
+  await assert.rejects(
+    gateway.criarCobranca({
+      pedidoId: 7,
+      valor: 200,
+      descricao: 'Rifa teste',
+      expiraEm: new Date('2026-12-19T12:00:00-03:00'),
+      pagador: { nome: 'Pessoa Teste', cpf: '529.982.247-25', email: 'teste@example.com' },
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /HTTP 400/);
+      assert.match(error.message, /invalid_value/);
+      assert.match(error.message, /Valor inválido/);
+      assert.doesNotMatch(error.message, /sandbox-api-key|webhook-secret|teste@example\.com|11987654321/);
+      return true;
+    }
+  );
+  assert.equal(atualizouCpf, true);
+});
+
+test('Asaas reports a missing receiving Pix key without exposing provider response details', async () => {
+  const fetchImpl: typeof fetch = async (input) => {
+    const url = String(input);
+    if (url.includes('/customers?email=')) {
+      return resposta({ data: [{ id: 'cus_123', email: 'teste@example.com', cpfCnpj: '52998224725' }] });
+    }
+    if (url.endsWith('/payments')) return resposta({ id: 'pay_123' });
+    if (url.endsWith('/pixQrCode')) {
+      return resposta({
+        errors: [{
+          code: 'invalid_action',
+          description: 'Você não possui uma chave Pix cadastrada para recebimentos de cobranças via Pix.',
+        }],
+      }, 400);
+    }
+    if (url.endsWith('/payments/pay_123')) return resposta({ id: 'pay_123', status: 'DELETED' });
+    return resposta({ errors: [{ code: 'unexpected_request', description: 'Unexpected request' }] }, 500);
+  };
+  const gateway = new AsaasPixGateway({
+    apiKey: 'sandbox-api-key',
+    webhookToken: 'webhook-secret',
+    apiUrl: 'https://api-sandbox.asaas.com/v3',
+    fetchImpl,
+  });
+
+  await assert.rejects(
+    gateway.criarCobranca({
+      pedidoId: 7,
+      valor: 200,
+      descricao: 'Rifa teste',
+      expiraEm: new Date('2026-12-19T12:00:00-03:00'),
+      pagador: { nome: 'Pessoa Teste', cpf: '52998224725', email: 'teste@example.com' },
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof PixGatewayError);
+      assert.equal(error.code, 'PIX_RECEIVING_KEY_MISSING');
+      assert.match(error.message, /chave Pix cadastrada para recebimentos/);
+      return true;
+    }
+  );
 });
 
 test('webhook Asaas só gera evento pago depois de consultar o status da cobrança', async () => {

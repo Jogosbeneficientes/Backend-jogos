@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import QRCode from 'qrcode';
-import { CobrancaPix, CriarCobrancaPixParams, EventoPix, PixGateway } from './pix.gateway';
+import { CobrancaPix, CriarCobrancaPixParams, EventoPix, PixGateway, PixGatewayError } from './pix.gateway';
 
 interface AsaasPixGatewayOptions {
   apiKey: string;
@@ -17,6 +17,50 @@ interface ApiResponse {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function somenteDigitos(valor: string): string {
+  return valor.replace(/\D/g, '');
+}
+
+function formatarErrosAsaas(data: unknown, segredos: string[]): string {
+  if (!isRecord(data) || !Array.isArray(data.errors)) return '';
+
+  return data.errors
+    .slice(0, 5)
+    .map((erro: unknown) => {
+      if (!isRecord(erro)) return '';
+      const codigo =
+        typeof erro.code === 'string' && /^[a-zA-Z0-9_.-]{1,80}$/.test(erro.code)
+          ? erro.code
+          : '';
+      const descricao =
+        typeof erro.description === 'string'
+          ? segredos
+              .filter(Boolean)
+              .reduce((texto, segredo) => texto.split(segredo).join('[redigido]'), erro.description)
+              .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[e-mail redigido]')
+              .replace(/\+?\d(?:[\s().-]*\d){9,10}/g, '[número redigido]')
+              .replace(/[\r\n\t]+/g, ' ')
+              .trim()
+              .slice(0, 200)
+          : '';
+      return [codigo, descricao].filter(Boolean).join(': ');
+    })
+    .filter(Boolean)
+    .join('; ');
+}
+
+function contaSemChavePix(data: unknown): boolean {
+  if (!isRecord(data) || !Array.isArray(data.errors)) return false;
+  return data.errors.some(
+    (erro: unknown) =>
+      isRecord(erro) &&
+      erro.code === 'invalid_action' &&
+      typeof erro.description === 'string' &&
+      /chave pix.*cadastrada/i.test(erro.description) &&
+      /recebimentos.*pix/i.test(erro.description)
+  );
 }
 
 function lerDataExpiracao(valor: unknown): Date {
@@ -118,25 +162,15 @@ export class AsaasPixGateway implements PixGateway {
 
     const evento = corpo.event;
     const paymentId = corpo.payment.id;
-   if (
-      typeof paymentId !== 'string' ||
-    !paymentId.trim() ||
-    typeof evento !== 'string' ||
-    !evento.trim()
-) {
-  return null;
-}
-
-if (
-  evento !== 'PAYMENT_CONFIRMED' &&
-  evento !== 'PAYMENT_RECEIVED'
-) {
-  return {
-    transacaoId: paymentId,
-    valor: 0,
-    pago: false,
-  };
-}
+      if (
+        typeof paymentId !== 'string' ||
+        !paymentId.trim() ||
+        typeof evento !== 'string' ||
+        !evento.trim() ||
+        (evento !== 'PAYMENT_CONFIRMED' && evento !== 'PAYMENT_RECEIVED')
+      ) {
+        return null;
+      }
 
     const resposta = await this.request('GET', `/payments/${encodeURIComponent(paymentId)}`);
     this.exigirSucesso(resposta, 'confirmar pagamento PIX');
@@ -202,12 +236,30 @@ if (
             cliente.email === pagador.email &&
             typeof cliente.id === 'string'
         );
-        if (isRecord(existente) && typeof existente.id === 'string') return existente.id;
+        if (isRecord(existente) && typeof existente.id === 'string') {
+          const cpfExistente = typeof existente.cpfCnpj === 'string'
+            ? somenteDigitos(existente.cpfCnpj)
+            : '';
+          const cpfInformado = somenteDigitos(pagador.cpf);
+          if (cpfExistente && cpfExistente !== cpfInformado) {
+            throw new Error('O cliente já cadastrado no Asaas possui CPF diferente do informado.');
+          }
+          if (!cpfExistente) {
+            const atualizacao = await this.request(
+              'PUT',
+              `/customers/${encodeURIComponent(existente.id)}`,
+              { cpfCnpj: cpfInformado }
+            );
+            this.exigirSucesso(atualizacao, 'atualizar CPF do cliente');
+          }
+          return existente.id;
+        }
       }
     }
 
     const resposta = await this.request('POST', '/customers', {
       name: pagador.nome,
+      cpfCnpj: somenteDigitos(pagador.cpf),
       ...(pagador.email ? { email: pagador.email } : {}),
       ...(pagador.telefone ? { mobilePhone: pagador.telefone } : {}),
     });
@@ -222,7 +274,19 @@ if (
 
   private exigirSucesso(response: ApiResponse, operacao: string): void {
     if (!response.ok) {
-      throw new Error(`Falha ao ${operacao} no Asaas (HTTP ${response.status}).`);
+      if (contaSemChavePix(response.data)) {
+        throw new PixGatewayError(
+          'A conta Asaas ainda não tem uma chave Pix cadastrada para recebimentos. Cadastre uma chave Pix no painel da conta e tente novamente.',
+          'PIX_RECEIVING_KEY_MISSING'
+        );
+      }
+      const detalhes = formatarErrosAsaas(response.data, [
+        this.options.apiKey,
+        this.options.webhookToken,
+      ]);
+      throw new Error(
+        `Falha ao ${operacao} no Asaas (HTTP ${response.status})${detalhes ? `: ${detalhes}` : '.'}`
+      );
     }
   }
 }

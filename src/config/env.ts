@@ -1,6 +1,13 @@
 /**
  * Variáveis de ambiente lidas de forma preguiçosa (após dotenv.config()).
  */
+export function requireSecret(name: string, value: string | undefined): string {
+  if (!value || Buffer.byteLength(value, 'utf8') < 32) {
+    throw new Error(`${name} é obrigatório e deve ter pelo menos 32 bytes. Gere um segredo exclusivo para este ambiente.`);
+  }
+  return value;
+}
+
 export const env = {
   get pixProvider(): 'mock' | 'asaas' {
     const provider = process.env.PIX_PROVIDER ?? (process.env.NODE_ENV === 'production' ? 'asaas' : 'mock');
@@ -35,24 +42,35 @@ export const env = {
     return apiUrl.replace(/\/+$/, '');
   },
   get jwtSecret(): string {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error('JWT_SECRET é obrigatório em produção.');
-      }
-      return 'segredo_somente_para_desenvolvimento';
+    return requireSecret('JWT_SECRET', process.env.JWT_SECRET);
+  },
+  get adminJwtSecret(): string {
+    const secret = requireSecret('ADMIN_JWT_SECRET', process.env.ADMIN_JWT_SECRET);
+    if (process.env.JWT_SECRET && secret === process.env.JWT_SECRET) {
+      throw new Error('ADMIN_JWT_SECRET deve ser diferente de JWT_SECRET.');
     }
     return secret;
   },
-  get pixWebhookSecret(): string {
-    const secret = process.env.PIX_WEBHOOK_SECRET;
-    if (!secret) {
-      if (process.env.NODE_ENV === 'production') {
-        throw new Error('PIX_WEBHOOK_SECRET é obrigatório em produção.');
-      }
-      return 'webhook_somente_para_desenvolvimento';
+  get adminJwtIssuer(): string {
+    const issuer = process.env.ADMIN_JWT_ISSUER ?? (process.env.NODE_ENV === 'production' ? '' : 'jogos-beneficentes-dev');
+    if (!issuer.trim()) throw new Error('ADMIN_JWT_ISSUER é obrigatório em produção.');
+    return issuer;
+  },
+  get adminJwtAudience(): string {
+    const audience = process.env.ADMIN_JWT_AUDIENCE ?? (process.env.NODE_ENV === 'production' ? '' : 'jogos-beneficentes-admin');
+    if (!audience.trim()) throw new Error('ADMIN_JWT_AUDIENCE é obrigatório em produção.');
+    return audience;
+  },
+  get trustProxyHops(): number {
+    const configured = process.env.TRUST_PROXY_HOPS ?? (process.env.NODE_ENV === 'production' ? '1' : '0');
+    const hops = Number(configured);
+    if (!Number.isSafeInteger(hops) || hops < 0) {
+      throw new Error('TRUST_PROXY_HOPS deve ser um inteiro maior ou igual a zero.');
     }
-    return secret;
+    return hops;
+  },
+  get pixWebhookSecret(): string {
+    return requireSecret('PIX_WEBHOOK_SECRET', process.env.PIX_WEBHOOK_SECRET);
   },
   get pixExpiraMinutos(): number {
     return Number(process.env.PIX_EXPIRA_MINUTOS) || 15;
@@ -62,6 +80,7 @@ export const env = {
 /** Limites comerciais das regras de negócio. */
 export const LIMITES = {
   MAX_ITENS_POR_PEDIDO: 50,
+  VALOR_MINIMO_COBRANCA_PIX_CENTAVOS: 500,
   VALOR_MINIMO_DOACAO_CENTAVOS: 500, // R$ 5,00
   VALOR_MAXIMO_DOACAO_CENTAVOS: 100_000_00, // R$ 100.000,00
   VALORES_SUGERIDOS_DOACAO_CENTAVOS: [1000, 2500, 5000, 10000],

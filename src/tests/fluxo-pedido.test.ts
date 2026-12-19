@@ -10,7 +10,8 @@ import { RifaPedidoStrategy } from '../strategies/rifa.strategy';
 import { AppError } from '../utils/AppError';
 import { Rifa, StatusRifa } from '../models/rifa.model';
 
-process.env.PIX_WEBHOOK_SECRET = 'segredo-de-teste';
+const SEGREDO_TESTE = 'segredo-webhook-de-teste-com-32-bytes';
+process.env.PIX_WEBHOOK_SECRET = SEGREDO_TESTE;
 
 // ---- Dublês em memória (os services dependem de classes injetadas, então são fáceis de trocar) ----
 const fakeTx = {} as never;
@@ -132,7 +133,7 @@ function montarCenario(statusPedido: StatusPedido = StatusPedido.PENDENTE, confi
 
 function evento(valor = 2000, status = 'pago', transacaoId = 'tx-1') {
   const corpo = Buffer.from(JSON.stringify({ transacaoId, valor, status }));
-  const assinatura = createHmac('sha256', 'segredo-de-teste').update(corpo).digest('hex');
+  const assinatura = createHmac('sha256', SEGREDO_TESTE).update(corpo).digest('hex');
   return { corpo, assinatura, json: JSON.parse(corpo.toString()) };
 }
 
